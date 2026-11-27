@@ -63,7 +63,7 @@ Projection is fitted in **z-space**, not in cm/kg: least squares of z vs age ove
 ## Platform gotchas
 - Web is a single-page app (`app.json` → `web.output: "single"`). Server output caused hydration mismatches with the light/dark theme; there's no server-side need.
 - `Alert.alert` doesn't work on web: use `confirm()` from `src/components/confirm.ts`.
-- react-native-svg on web converts `onPress` into `onClick` itself and drops a direct `onClick`. Use `onPress`; the "Unknown event handler property onResponder…" console errors on web are a dev-only library quirk.
+- Never put `onPress` on react-native-svg elements: on web it leaks responder props to the DOM ("Unknown event handler property onResponder…", shown by Metro as `ERROR … WebShape.js`), and a direct `onClick` is dropped. Chart touch targets are absolutely positioned `Pressable`s layered over the `<Svg>` in `GrowthChart.tsx`.
 - Numeric inputs accept a decimal comma or dot ("3,5"); display uses a decimal comma.
 
 ## Scope
