@@ -2,12 +2,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/Button';
+import { DateField } from '../components/DateField';
 import { Field } from '../components/Field';
 import { Screen } from '../components/Screen';
 import { useColors } from '../components/theme';
 import { useStore } from '../lib/store';
 import type { Sex } from '../lib/types';
-import { validateChild, type Errors } from '../lib/validation';
+import { todayYMD, validateChild, type Errors } from '../lib/validation';
 
 export default function ChildForm() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -46,15 +47,12 @@ export default function ChildForm() {
           <Button title="Niña" variant={sex === 'F' ? 'primary' : 'secondary'} onPress={() => setSex('F')} />
         </View>
       </View>
-      <Field
-        label="Fecha de nacimiento (AAAA-MM-DD)"
+      <DateField
+        label="Fecha de nacimiento"
         value={birthDate}
-        onChangeText={setBirthDate}
+        onChange={setBirthDate}
         error={errors.birthDate}
-        placeholder="2025-01-31"
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="numbers-and-punctuation"
+        maximumDate={todayYMD()}
         testID="birthdate-input"
       />
       <Button title="Guardar" onPress={save} testID="save-child" />

@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text } from 'react-native';
 import { Button } from '../components/Button';
+import { DateField } from '../components/DateField';
 import { Field } from '../components/Field';
 import { Screen } from '../components/Screen';
 import { useColors } from '../components/theme';
@@ -49,14 +50,13 @@ export default function MeasurementForm() {
 
   return (
     <Screen>
-      <Field
-        label="Fecha (AAAA-MM-DD)"
+      <DateField
+        label="Fecha"
         value={date}
-        onChangeText={setDate}
+        onChange={setDate}
         error={errors.date}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="numbers-and-punctuation"
+        minimumDate={child.birthDate}
+        maximumDate={todayYMD()}
         testID="date-input"
       />
       <Field
