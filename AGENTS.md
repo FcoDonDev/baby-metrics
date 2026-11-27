@@ -23,6 +23,7 @@ pnpm exec tsc --noEmit          # typecheck
 pnpm expo lint                  # lint
 pnpm dlx expo-doctor            # dependency/config diagnosis
 pnpm expo export --platform web # build check (delete dist/ afterwards)
+pnpm build:web                  # static web build for Apache/cPanel (public/.htaccess = SPA fallback)
 pnpm expo install <package>     # ALWAYS use this to add deps (SDK-compatible versions)
 ```
 
