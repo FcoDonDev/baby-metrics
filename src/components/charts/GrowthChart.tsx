@@ -230,7 +230,19 @@ export function GrowthChart({
       band,
       refs: lines.map((l) => {
         const end = l.pts[l.pts.length - 1];
-        return { ...l, d: path(l.pts), end, showLabel: !viewport || inside(end.y, [y0, y1]) };
+        let labelPos: { x: number; y: number; anchor: 'start' | 'end' } | null = {
+          x: x(end.x) + 4,
+          y: y(end.y) + 3.5,
+          anchor: 'start',
+        };
+        if (viewport && !inside(end.y, [y0, y1])) {
+          // Zoomed and the line leaves through the top/bottom: label it where it exits, inside the plot.
+          const lastIn = [...l.pts].reverse().find((p) => inside(p.y, [y0, y1]));
+          labelPos = lastIn
+            ? { x: x(lastIn.x) - 4, y: end.y > y1 ? M.top + 11 : height - M.bottom - 4, anchor: 'end' }
+            : null;
+        }
+        return { ...l, d: path(l.pts), end, labelPos };
       }),
       child: points.length > 1 ? path.curve(childCurve)(points) : null,
       proj: proj ? path.curve(curveMonotoneX)(proj) : null,
@@ -350,18 +362,18 @@ export function GrowthChart({
               <Path d={geo.child} fill="none" stroke={t.series} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
             )}
           </G>
-          {/* Line labels at the (visible) right edge */}
+          {/* Line labels at the (visible) right edge, or where a zoomed line exits the plot */}
           {geo.refs.map(
             (r) =>
-              r.showLabel && (
+              r.labelPos && (
                 <SvgText
                   key={`l${r.key}`}
-                  x={geo.x(r.end.x) + 4}
-                  y={geo.y(r.end.y) + 3.5}
+                  x={r.labelPos.x}
+                  y={r.labelPos.y}
                   fontSize={10}
                   fontWeight={r.main ? 'bold' : 'normal'}
                   fill={r.main ? t.inkSecondary : t.muted}
-                  textAnchor="start"
+                  textAnchor={r.labelPos.anchor}
                 >
                   {r.label}
                 </SvgText>

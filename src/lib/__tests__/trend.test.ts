@@ -35,6 +35,17 @@ describe('projection', () => {
     expect(zScore('wfa', 'M', proj[proj.length - 1].x, proj[proj.length - 1].y)).toBeCloseTo(0.5, 6);
   });
 
+  it('with dense weigh-ins uses the last ~4 weeks, not just the last 3 points', () => {
+    // Every 3 days; z falls 0.01/day for the last 4 weeks, but the last 3 points are flat.
+    const pts = [];
+    for (let x = 60; x <= 120; x += 3) pts.push({ x, z: x < 92 ? 0 : -(x - 92) * 0.01 });
+    pts.push({ x: 123, z: pts[pts.length - 1].z }, { x: 126, z: pts[pts.length - 1].z });
+    const proj = projection('wfa', 'M', pts);
+    expect(proj).not.toBeNull();
+    const end = proj![proj!.length - 1];
+    expect(zScore('wfa', 'M', end.x, end.y)!).toBeLessThan(pts[pts.length - 1].z - 0.2);
+  });
+
   it('clamps to day 730', () => {
     const proj = projection('lfa', 'F', [
       { x: 680, z: 0 },

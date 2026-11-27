@@ -54,7 +54,7 @@ Data flow: `StoreProvider` (in `src/app/_layout.tsx`) loads state from AsyncStor
 Dates are stored as `YYYY-MM-DD` strings and parsed as UTC to avoid timezone off-by-one. Age in days is the x-axis unit; months for display/axes = days / 30.4375.
 
 ### Trend (`src/lib/trend.ts`)
-Projection is fitted in **z-space**, not in cm/kg: least squares of z vs age over the last ≤3 points (needs ≥2 points spanning ≥14 days), extended 60 days from the last point's z (clamped to day 730) and mapped back with `valueAtZ`, so it follows the percentile curves' shape. No projection for `wfl`. The child's own line uses d3 `curveMonotoneX` (falls back to linear if x isn't non-decreasing).
+Projection is fitted in **z-space**, not in cm/kg: least squares of z vs age over the shortest recent tail with ≥3 points spanning ≥28 days (all points if fewer; needs ≥2 points spanning ≥14 days), so dense weigh-ins still give a ~4-week trend, extended 60 days from the last point's z (clamped to day 730) and mapped back with `valueAtZ`, so it follows the percentile curves' shape. No projection for `wfl`. The child's own line uses d3 `curveMonotoneX` (falls back to linear if x isn't non-decreasing).
 
 ### Persistence (`src/lib/storage.ts`, `src/lib/store.tsx`)
 - Single AsyncStorage key `baby-metrics:v1` holding `{ version: 1, children, measurements }` (AsyncStorage maps to `localStorage` on web). `loadState` returns an empty state on missing/corrupt/wrong-version data. If the shape changes, bump the key/version and migrate.
