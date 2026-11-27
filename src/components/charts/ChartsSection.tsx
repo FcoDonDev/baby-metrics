@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -14,22 +15,23 @@ export type ChartsSectionProps = {
   measurements: Measurement[];
 };
 
-const TABS: { value: Indicator; label: string; empty: string }[] = [
-  { value: 'lfa', label: 'Talla/edad', empty: 'Aún no hay mediciones de talla para este gráfico.' },
-  { value: 'wfa', label: 'Peso/edad', empty: 'Aún no hay mediciones de peso para este gráfico.' },
+export const TABS: { value: Indicator; label: string; short: string; empty: string }[] = [
+  { value: 'lfa', label: 'Talla/edad', short: 'T/E', empty: 'Aún no hay mediciones de talla para este gráfico.' },
+  { value: 'wfa', label: 'Peso/edad', short: 'P/E', empty: 'Aún no hay mediciones de peso para este gráfico.' },
   {
     value: 'wfl',
     label: 'Peso/talla',
+    short: 'P/T',
     empty: 'Este gráfico necesita mediciones con peso y talla (45–110 cm).',
   },
 ];
 
-const MODES: { value: ChartMode; label: string }[] = [
-  { value: 'percentile', label: 'Percentiles' },
-  { value: 'z', label: 'Puntaje Z' },
+export const MODES: { value: ChartMode; label: string; short: string }[] = [
+  { value: 'percentile', label: 'Percentiles', short: 'Percentiles' },
+  { value: 'z', label: 'Puntaje Z', short: 'Z' },
 ];
 
-function Segmented<T extends string>({
+export function Segmented<T extends string>({
   t,
   options,
   value,
@@ -83,6 +85,17 @@ export function ChartsSection({ child, measurements }: ChartsSectionProps) {
     <View style={s.section}>
       <Segmented t={t} options={TABS} value={indicator} onChange={setIndicator} />
       <View style={s.modeRow}>
+        {points.length > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              router.push({ pathname: '/chart/[id]', params: { id: child.id, indicator, mode } })
+            }
+            style={({ pressed }) => [s.fullBtn, pressed && s.fullBtnPressed]}
+          >
+            <Text style={s.fullBtnText}>Pantalla completa</Text>
+          </Pressable>
+        )}
         <Segmented t={t} options={MODES} value={mode} onChange={setMode} small />
       </View>
       {points.length === 0 ? (
@@ -112,7 +125,10 @@ const styles = (t: ChartTokens) =>
     segText: { color: t.inkSecondary, fontSize: 14, fontWeight: '500' },
     segTextSmall: { fontSize: 13 },
     segTextActive: { color: t.ink, fontWeight: '600' },
-    modeRow: { flexDirection: 'row', justifyContent: 'flex-end' },
+    modeRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 8 },
+    fullBtn: { marginRight: 'auto', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: t.controlBg },
+    fullBtnPressed: { opacity: 0.6 },
+    fullBtnText: { color: t.ink, fontSize: 13, fontWeight: '500' },
     empty: {
       width: '100%',
       aspectRatio: 4 / 3,

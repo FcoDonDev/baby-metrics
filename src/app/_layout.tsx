@@ -25,6 +25,7 @@ function Navigator() {
       <Stack.Screen name="child-form" options={{ title: 'Niño/a' }} />
       <Stack.Screen name="child/[id]" options={{ title: 'Detalle' }} />
       <Stack.Screen name="measurement-form" options={{ title: 'Medición' }} />
+      <Stack.Screen name="chart/[id]" options={{ headerShown: false, animation: 'fade' }} />
     </Stack>
   );
 }
