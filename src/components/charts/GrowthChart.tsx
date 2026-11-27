@@ -1,7 +1,7 @@
 import { scaleLinear } from 'd3-scale';
 import { area, curveLinear, curveMonotoneX, line } from 'd3-shape';
 import { useMemo, useState } from 'react';
-import { type LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
+import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { DAYS_PER_MONTH, formatAge } from '@/lib/age';
@@ -145,15 +145,16 @@ export function GrowthChart({ indicator, sex, points, mode }: GrowthChartProps) 
   const s = useMemo(() => styles(t), [t]);
 
   return (
-    <View
+    <Pressable
       style={s.root}
       onLayout={onLayout}
+      onPress={() => setSelectedId(null)}
       accessibilityLabel={`${spec.yTitle} según ${spec.xTitle.toLowerCase()}, ${points.length} mediciones`}
     >
       {geo && (
         <Svg width={width} height={height}>
           {/* Background: tap to dismiss the info box */}
-          <Rect x={0} y={0} width={width} height={height} fill={t.surface} onPress={() => setSelectedId(null)} />
+          <Rect x={0} y={0} width={width} height={height} fill={t.surface} />
 
           {/* Grid + y axis labels */}
           {geo.yTicks.map((v) => (
@@ -247,18 +248,19 @@ export function GrowthChart({ indicator, sex, points, mode }: GrowthChartProps) 
               strokeWidth={2}
             />
           ))}
-          {points.map((p) => (
-            <Circle
-              key={`h${p.id}`}
-              cx={geo.x(p.x)}
-              cy={geo.y(p.y)}
-              r={HIT_R}
-              fill="transparent"
-              onPress={() => setSelectedId((cur) => (cur === p.id ? null : p.id))}
-            />
-          ))}
         </Svg>
       )}
+      {/* Touch targets live outside the SVG: react-native-svg's onPress leaks responder props to the DOM on web. */}
+      {geo &&
+        points.map((p) => (
+          <Pressable
+            key={`h${p.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={`Medición del ${p.date}`}
+            onPress={() => setSelectedId((cur) => (cur === p.id ? null : p.id))}
+            style={[s.hit, { left: geo.x(p.x) - HIT_R, top: geo.y(p.y) - HIT_R }]}
+          />
+        ))}
       {geo && selected && (
         <InfoBox
           t={t}
@@ -272,7 +274,7 @@ export function GrowthChart({ indicator, sex, points, mode }: GrowthChartProps) 
           height={height}
         />
       )}
-    </View>
+    </Pressable>
   );
 }
 
@@ -320,6 +322,7 @@ function InfoBox({
 const styles = (t: ChartTokens) =>
   StyleSheet.create({
     root: { width: '100%', aspectRatio: ASPECT, backgroundColor: t.surface, borderRadius: 12, overflow: 'hidden' },
+    hit: { position: 'absolute', width: HIT_R * 2, height: HIT_R * 2, borderRadius: HIT_R },
     box: {
       position: 'absolute',
       width: BOX_W,
