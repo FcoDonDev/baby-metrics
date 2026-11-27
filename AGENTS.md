@@ -1,41 +1,73 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# AGENTS.md
+
+This file provides guidance to AI coding agents (Claude Code, Codex, etc.) when working with code in this repository.
+
+Baby Metrics: an Expo (SDK 58) + TypeScript app that plots a baby's measurements against the WHO Child Growth Standards (2006) for ages 0–2 years. It must run both in **Expo Go** and on **web** (`expo start --web`). UI text is in Spanish (Chile).
 
 ## Expo has changed — do not trust your training data
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
-
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+Expo ships breaking changes every SDK release. Before writing code that touches an Expo, EAS or React Native API, fetch the versioned docs for the `expo` major in `package.json` (`https://docs.expo.dev/versions/v58.0.0/`) or the index at https://docs.expo.dev/llms.txt.
 
 ## Commands
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+The project uses **pnpm** (pinned via `packageManager`). Do not use npm/npx.
 
 ```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+pnpm install
+pnpm expo start                 # dev server (scan QR with Expo Go)
+pnpm expo start --web           # web
+pnpm test                       # jest (jest-expo preset)
+pnpm test src/lib/__tests__/who.test.ts   # single test file
+pnpm test -t "round-trip"       # tests matching a name
+pnpm exec tsc --noEmit          # typecheck
+pnpm expo lint                  # lint
+pnpm dlx expo-doctor            # dependency/config diagnosis
+pnpm expo export --platform web # build check (delete dist/ afterwards)
+pnpm expo install <package>     # ALWAYS use this to add deps (SDK-compatible versions)
 ```
 
-Run lint and typecheck before declaring any task done.
+Run typecheck, lint and tests before declaring a task done.
 
-## Navigation & Routing
+- `pnpm-workspace.yaml` uses `allowBuilds` to skip the `@parcel/watcher` build script (prebuilt binaries are used); pnpm 11 fails installs on unapproved build scripts.
+- Expo Go only includes its bundled native modules. Don't add libraries with native code that Expo Go lacks (e.g. a native date picker): the app must keep working in Expo Go.
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+## Architecture
 
-## Building with EAS
+```
+src/app/              Expo Router routes (every file is a screen)
+src/components/       Shared UI (theme tokens, Button, Field, Screen, confirm)
+src/components/charts Growth chart (SVG) and its tabs/toggle section
+src/lib/              Pure logic + store (no UI except store.tsx)
+src/data/who/         WHO LMS tables as JSON (see SOURCES.md)
+```
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+Data flow: `StoreProvider` (in `src/app/_layout.tsx`) loads state from AsyncStorage → screens use `useStore()` for CRUD → child detail screen passes the child + its measurements to `ChartsSection` → `scores.ts` turns measurements into chart points with z-scores (`who.ts`) → `GrowthChart` draws reference curves (`who.ts`) + points + projection (`trend.ts`).
 
-## Rules
+### WHO math (`src/lib/who.ts`)
+- Three indicators: `lfa` length-for-age (x = age in **days**, 0–730), `wfa` weight-for-age (x = days), `wfl` weight-for-length (x = length in **cm**, 45–110, 0.1 steps). Sex is `'M' | 'F'`, each with its own table.
+- JSON rows are `[x, L, M, S]` from the WHO "expanded" tables, unrounded. `lmsAt` interpolates linearly between rows and returns `null` outside the range; callers must handle `null`.
+- For `wfa`/`wfl`, z-scores beyond ±3 use the WHO **restricted LMS method** (SD3 + multiples of the SD2–SD3 distance). `zScore` and `referenceCurve` both use it so drawn lines and scores agree — keep them consistent if you change either. `lfa` uses the plain LMS formula.
+- Tests in `who.test.ts` check against values published by WHO; don't loosen them to make a change pass.
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+### Age (`src/lib/age.ts`)
+Dates are stored as `YYYY-MM-DD` strings and parsed as UTC to avoid timezone off-by-one. Age in days is the x-axis unit; months for display/axes = days / 30.4375.
+
+### Trend (`src/lib/trend.ts`)
+Projection is fitted in **z-space**, not in cm/kg: least squares of z vs age over the last ≤3 points (needs ≥2 points spanning ≥14 days), extended 60 days from the last point's z (clamped to day 730) and mapped back with `valueAtZ`, so it follows the percentile curves' shape. No projection for `wfl`. The child's own line uses d3 `curveMonotoneX` (falls back to linear if x isn't non-decreasing).
+
+### Persistence (`src/lib/storage.ts`, `src/lib/store.tsx`)
+- Single AsyncStorage key `baby-metrics:v1` holding `{ version: 1, children, measurements }` (AsyncStorage maps to `localStorage` on web). `loadState` returns an empty state on missing/corrupt/wrong-version data. If the shape changes, bump the key/version and migrate.
+- `store.tsx` exports pure state transitions (`addChildTo`, `deleteChildFrom`, …) used by the provider and the tests. Deleting a child cascades to its measurements.
+- Validation (`validation.ts`) is hand-written and returns Spanish error messages keyed by field (`form` for cross-field errors).
+
+## Platform gotchas
+- Web is a single-page app (`app.json` → `web.output: "single"`). Server output caused hydration mismatches with the light/dark theme; there's no server-side need.
+- `Alert.alert` doesn't work on web: use `confirm()` from `src/components/confirm.ts`.
+- react-native-svg on web converts `onPress` into `onClick` itself and drops a direct `onClick`. Use `onPress`; the "Unknown event handler property onResponder…" console errors on web are a dev-only library quirk.
+- Numeric inputs accept a decimal comma or dot ("3,5"); display uses a decimal comma.
+
+## Scope
+Deliberately small (YAGNI): 0–2 years only, chronological age (no preterm corrected age), percentiles and z-scores. Chile's MINSAL uses the same WHO 2006 standards for 0–5 years, so there's no separate Chilean dataset.
+
+## Git workflow
+Work on a `feat/<name>` branch per phase/feature, commit only that work, then merge into `main` with `--no-ff`. Don't push unless asked.
