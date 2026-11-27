@@ -41,6 +41,21 @@ pnpm dlx eas-cli@latest build -p android --profile preview  # compila en la nube
 
 Los datos guardados en Expo Go no pasan a la app instalada: expórtalos como CSV desde la ficha de cada niño/a e impórtalos en la app instalada (después de crear al niño/a).
 
+## Publicar la versión web (hosting con cPanel)
+
+La web es un sitio estático (SPA), no necesita Node, PHP ni base de datos.
+
+```bash
+pnpm build:web   # genera dist/ (incluye .htaccess desde public/)
+```
+
+1. Sube el **contenido** de `dist/` a `public_html/` (o a la carpeta del subdominio) con el Administrador de archivos (subir `.zip` y extraer) o FTP. El `.htaccess` es un archivo oculto: activa "Mostrar archivos ocultos" para verlo.
+2. Activa HTTPS en cPanel → SSL/TLS Status (AutoSSL).
+
+El `.htaccess` redirige cualquier ruta a `index.html` para que recargar `/child/<id>` no dé 404. Si se publica en una subcarpeta (ej. `/baby-metrics/`), agrega `"experiments": { "baseUrl": "/baby-metrics" }` en `app.json` y cambia la última regla a `RewriteRule ^ /baby-metrics/index.html [L]`; un subdominio no requiere cambios.
+
+En web los datos viven en el `localStorage` de cada navegador (no se sincronizan); usa la exportación CSV para respaldarlos o moverlos.
+
 ## Desarrollo
 
 ```bash

@@ -1,0 +1,6 @@
+# SPA fallback for Apache/cPanel: serve index.html for any path that isn't a real file or folder,
+# so deep links like /child/<id> work on reload.
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.html [L]
