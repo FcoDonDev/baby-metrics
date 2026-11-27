@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { Screen } from '../../components/Screen';
+import { ChartsSection } from '../../components/charts/ChartsSection';
 import { confirm } from '../../components/confirm';
 import { useColors } from '../../components/theme';
 import { ageInDays, formatAge } from '../../lib/age';
@@ -50,8 +51,8 @@ export default function ChildDetail() {
         <Button small variant="danger" title="Eliminar" onPress={onDeleteChild} />
       </View>
 
-      <View testID="charts-placeholder" style={[styles.charts, { borderColor: c.border, backgroundColor: c.card }]}>
-        <Text style={{ color: c.muted }}>Gráficos (próximamente)</Text>
+      <View style={[styles.charts, { borderColor: c.border, backgroundColor: c.card }]}>
+        <ChartsSection child={child} measurements={measurementsFor(child.id)} />
       </View>
 
       <Button
@@ -88,7 +89,7 @@ export default function ChildDetail() {
 const styles = StyleSheet.create({
   title: { fontSize: 24, fontWeight: '700' },
   row: { flexDirection: 'row', gap: 8, marginBottom: 16 },
-  charts: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 12, padding: 32, alignItems: 'center', marginBottom: 16 },
+  charts: { borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 16 },
   section: { fontSize: 18, fontWeight: '600', marginTop: 24, marginBottom: 8 },
   card: { borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 10 },
 });
