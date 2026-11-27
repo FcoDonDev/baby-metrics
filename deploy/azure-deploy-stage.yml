@@ -1,0 +1,149 @@
+# Stage de deploy FTP para un ambiente (usado por azure-pipelines.yml para Dev y PRD).
+# Corre uno de dos jobs según MAINTENANCE_MODE del variable group baby-metrics-<env>.
+
+parameters:
+- name: stage
+  type: string
+- name: displayName
+  type: string
+- name: dependsOn
+  type: string
+- name: env            # sufijo de los variable groups: dev | prd
+  type: string
+- name: environment    # Azure DevOps environment (aprobaciones/checks)
+  type: string
+
+stages:
+- stage: ${{ parameters.stage }}
+  displayName: ${{ parameters.displayName }}
+  dependsOn: ${{ parameters.dependsOn }}
+  condition: succeeded()
+  variables:
+  - group: ftp-hosting-${{ parameters.env }}
+  - group: baby-metrics-${{ parameters.env }}
+  jobs:
+  - deployment: DeployNormal
+    displayName: 'FTP Upload - sitio completo'
+    environment: ${{ parameters.environment }}
+    condition: and(succeeded(), ne(variables['MAINTENANCE_MODE'], 'true'))
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - task: ExtractFiles@1
+            displayName: 'Extract dist zip'
+            inputs:
+              archiveFilePatterns: '$(Pipeline.Workspace)/drop/$(Build.BuildId).zip'
+              destinationFolder: '$(Pipeline.Workspace)/drop/extracted'
+              cleanDestinationFolder: true
+
+          - task: FtpUpload@2
+            displayName: 'FTP Upload dist'
+            inputs:
+              credentialsOption: inputs
+              serverUrl: '$(FTP_DOMAIN)'
+              username: '$(FTP_USER)'
+              password: '$(FTP_PASSWORD)'
+              rootDirectory: '$(Pipeline.Workspace)/drop/extracted'
+              remoteDirectory: '$(FTP_PATH)'
+              preservePaths: true
+              trustSSL: true
+              clean: false
+              cleanContents: false
+
+          - task: ExtractFiles@1
+            displayName: 'Extract maintenance zip (.htaccess)'
+            inputs:
+              archiveFilePatterns: '$(Pipeline.Workspace)/drop/maintenance.zip'
+              destinationFolder: '$(Pipeline.Workspace)/drop/maint'
+              cleanDestinationFolder: true
+
+          # .htaccess de producción (fallback SPA): upload explícito, el task FTP se salta dotfiles.
+          # Va después de dist/ para salir del modo mantenimiento sólo con el sitio nuevo ya arriba.
+          - bash: |
+              host="${FTP_DOMAIN#*://}"
+              curl --ssl-reqd --insecure --fail \
+                --user "$FTP_USER:$FTP_PASSWORD" \
+                -T '$(Pipeline.Workspace)/drop/maint/htaccess.production' \
+                "ftp://$host$FTP_PATH/.htaccess"
+            displayName: 'Upload .htaccess (producción)'
+            env:
+              FTP_DOMAIN: $(FTP_DOMAIN)
+              FTP_PATH: $(FTP_PATH)
+              FTP_USER: $(FTP_USER)
+              FTP_PASSWORD: $(FTP_PASSWORD)
+
+          - bash: |
+              if [ -z "$SITE_URL" ]; then
+                echo "SITE_URL sin definir: verificación omitida"
+                exit 0
+              fi
+              fail=0
+              # health.txt: archivo estático real -> 200 directo.
+              # child/x: ruta de la SPA, sólo da 200 si el fallback del .htaccess funciona.
+              for path in health.txt child/x; do
+                code=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "https://$SITE_URL/$path")
+                echo "/$path -> HTTP $code"
+                if [ "$code" != "200" ]; then
+                  curl -v --max-time 30 -o /dev/null "https://$SITE_URL/$path" 2>&1 | tail -5 || true
+                  echo "##vso[task.logissue type=error]/$path: se esperaba HTTP 200, se obtuvo $code"
+                  fail=1
+                fi
+              done
+              exit $fail
+            displayName: 'Verify HTTP 200 (health + SPA fallback)'
+            env:
+              SITE_URL: $(SITE_URL)
+
+  - deployment: DeployMaintenance
+    displayName: 'FTP Upload - modo mantenimiento'
+    environment: ${{ parameters.environment }}
+    condition: and(succeeded(), eq(variables['MAINTENANCE_MODE'], 'true'))
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - task: ExtractFiles@1
+            displayName: 'Extract maintenance zip'
+            inputs:
+              archiveFilePatterns: '$(Pipeline.Workspace)/drop/maintenance.zip'
+              destinationFolder: '$(Pipeline.Workspace)/drop/maint'
+              cleanDestinationFolder: true
+
+          # maintenance.html primero: el .htaccess 503 lo usa como ErrorDocument
+          - bash: |
+              set -e
+              host="${FTP_DOMAIN#*://}"
+              curl --ssl-reqd --insecure --fail \
+                --user "$FTP_USER:$FTP_PASSWORD" \
+                -T '$(Pipeline.Workspace)/drop/maint/maintenance.html' \
+                "ftp://$host$FTP_PATH/maintenance.html"
+              curl --ssl-reqd --insecure --fail \
+                --user "$FTP_USER:$FTP_PASSWORD" \
+                -T '$(Pipeline.Workspace)/drop/maint/htaccess.maintenance' \
+                "ftp://$host$FTP_PATH/.htaccess"
+            displayName: 'Upload maintenance.html + .htaccess (503)'
+            env:
+              FTP_DOMAIN: $(FTP_DOMAIN)
+              FTP_PATH: $(FTP_PATH)
+              FTP_USER: $(FTP_USER)
+              FTP_PASSWORD: $(FTP_PASSWORD)
+
+          - bash: |
+              if [ -z "$SITE_URL" ]; then
+                echo "SITE_URL sin definir: verificación omitida"
+                exit 0
+              fi
+              # El .htaccess de mantenimiento reescribe TODAS las URLs a 503, incluido health.txt
+              headers=$(curl -sI --max-time 30 "https://$SITE_URL/health.txt" | tr -d '\r')
+              code=$(echo "$headers" | awk 'NR==1{print $2}')
+              retry=$(echo "$headers" | grep -i '^Retry-After' || true)
+              echo "HTTP $code  $retry"
+              if [ "$code" != "503" ]; then
+                curl -v --max-time 30 -o /dev/null "https://$SITE_URL/health.txt" 2>&1 | tail -5 || true
+                echo "##vso[task.logissue type=error]Se esperaba HTTP 503, se obtuvo $code"
+                exit 1
+              fi
+            displayName: 'Verify HTTP 503'
+            env:
+              SITE_URL: $(SITE_URL)
