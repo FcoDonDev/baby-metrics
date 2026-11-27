@@ -1,56 +1,49 @@
-# Welcome to your Expo app 👋
+# Baby Metrics
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App para registrar el crecimiento de bebés (0 a 2 años) y compararlo con los **Patrones de Crecimiento Infantil de la OMS (2006)**, los mismos que usa el MINSAL en Chile.
 
-## Get started
+Hecha con Expo (SDK 58) + TypeScript. Funciona en **Expo Go** (Android/iOS) y en **web**.
 
-1. Install dependencies
+## Funcionalidades
 
-   ```bash
-   npm install
-   ```
+- Varios niños/as, cada uno con nombre, sexo y fecha de nacimiento.
+- Mediciones de peso (kg) y longitud (cm) por fecha; acepta coma o punto decimal.
+- Tres gráficos con curvas de referencia OMS según el sexo:
+  - **Talla/edad**: longitud para la edad (meses × cm)
+  - **Peso/edad**: peso para la edad (meses × kg)
+  - **Peso/talla**: peso para la longitud (cm × kg)
+- Vista en **percentiles** (P3, P15, P50, P85, P97) o **puntaje Z** (−3 a +3).
+- Curva del niño/a y **proyección de 60 días** (punteada) que sigue la forma de los percentiles.
+- Datos guardados localmente en el dispositivo (en web, `localStorage`). No hay servidor ni cuenta.
 
-2. Start the app
+## Requisitos
 
-   ```bash
-   npx expo start
-   ```
+- Node.js 22
+- [pnpm](https://pnpm.io) 11 (el proyecto no usa npm)
+- [Expo Go](https://expo.dev/go) en el celular, para probar en móvil
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Uso
 
 ```bash
-npm run reset-project
+pnpm install
+pnpm expo start        # escanear el QR con Expo Go
+pnpm expo start --web  # abrir en el navegador
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## Desarrollo
 
-### Other setup steps
+```bash
+pnpm test               # tests (jest)
+pnpm exec tsc --noEmit  # chequeo de tipos
+pnpm expo lint          # lint
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Para agregar dependencias usa `pnpm expo install <paquete>` (elige versiones compatibles con el SDK). Sólo se pueden usar módulos nativos incluidos en Expo Go.
 
-## Learn more
+La arquitectura, los cálculos (LMS / puntaje Z) y las convenciones del proyecto están en [AGENTS.md](AGENTS.md).
 
-To learn more about developing your project with Expo, look at the following resources:
+## Datos de referencia
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Tablas LMS oficiales de la OMS ("expanded tables"), por día de edad y por 0,1 cm de longitud. Las fuentes están en [src/data/who/SOURCES.md](src/data/who/SOURCES.md).
 
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Esta app es una herramienta de seguimiento personal; no reemplaza el control de salud infantil.
