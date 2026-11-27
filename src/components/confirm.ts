@@ -17,3 +17,12 @@ export function confirm(title: string, message: string, confirmLabel = 'Eliminar
     );
   });
 }
+
+/** Cross-platform informational dialog (Alert.alert is a no-op on web). */
+export function notify(title: string, message: string): void {
+  if (Platform.OS === 'web') {
+    window.alert(`${title}\n${message}`);
+    return;
+  }
+  Alert.alert(title, message);
+}

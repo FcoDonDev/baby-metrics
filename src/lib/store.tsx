@@ -17,6 +17,10 @@ export const addMeasurementTo = (s: AppState, m: Measurement): AppState => ({
   ...s,
   measurements: [...s.measurements, m],
 });
+export const addMeasurementsTo = (s: AppState, items: Measurement[]): AppState => ({
+  ...s,
+  measurements: [...s.measurements, ...items],
+});
 export const updateMeasurementIn = (s: AppState, m: Measurement): AppState => ({
   ...s,
   measurements: s.measurements.map((x) => (x.id === m.id ? m : x)),
@@ -34,6 +38,7 @@ interface Store {
   updateChild: (c: Child) => void;
   deleteChild: (id: string) => void;
   addMeasurement: (m: Omit<Measurement, 'id'>) => Measurement;
+  addMeasurements: (childId: string, items: Omit<Measurement, 'id' | 'childId'>[]) => void;
   updateMeasurement: (m: Measurement) => void;
   deleteMeasurement: (id: string) => void;
   measurementsFor: (childId: string) => Measurement[];
@@ -82,6 +87,11 @@ export function StoreProvider({ children: node }: { children: React.ReactNode })
         const meas = { ...m, id: newId() };
         apply((s) => addMeasurementTo(s, meas));
         return meas;
+      },
+      addMeasurements: (childId, items) => {
+        if (items.length === 0) return;
+        const metas = items.map((i) => ({ ...i, childId, id: newId() }));
+        apply((s) => addMeasurementsTo(s, metas));
       },
       updateMeasurement: (m) => apply((s) => updateMeasurementIn(s, m)),
       deleteMeasurement: (id) => apply((s) => deleteMeasurementFrom(s, id)),
