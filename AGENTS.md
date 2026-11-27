@@ -66,6 +66,7 @@ Projection is fitted in **z-space**, not in cm/kg: least squares of z vs age ove
 - `Alert.alert` doesn't work on web: use `confirm()` from `src/components/confirm.ts`.
 - Never put `onPress` on react-native-svg elements: on web it leaks responder props to the DOM ("Unknown event handler property onResponder…", shown by Metro as `ERROR … WebShape.js`), and a direct `onClick` is dropped. Chart touch targets are absolutely positioned `Pressable`s layered over the `<Svg>` in `GrowthChart.tsx`.
 - Numeric inputs accept a decimal comma or dot ("3,5"); display uses a decimal comma.
+- Picking files on native: use `File.pickFileAsync` (expo-file-system), not expo-document-picker + `new File(uri)`. In Expo Go the document picker's cache copy is outside the project sandbox and reading it fails with "Missing 'READ' permission". expo-document-picker is only used on web (`fileio.web.ts`).
 
 ## Scope
 Deliberately small (YAGNI): 0–2 years only, chronological age (no preterm corrected age), percentiles and z-scores. Chile's MINSAL uses the same WHO 2006 standards for 0–5 years, so there's no separate Chilean dataset.

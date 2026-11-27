@@ -1,4 +1,3 @@
-import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
@@ -11,10 +10,13 @@ export async function exportTextFile(filename: string, text: string): Promise<vo
   await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: filename });
 }
 
-/** Opens the document picker and returns the file's text, or null if cancelled. */
+/** Opens the system file picker and returns the file's text, or null if cancelled. */
 export async function pickTextFile(): Promise<string | null> {
+  // Use expo-file-system's own picker: the File it returns carries the read grant.
+  // expo-document-picker copies to a cache folder that, in Expo Go, sits outside the
+  // project's sandbox, so `new File(uri).text()` fails with "Missing 'READ' permission".
   // Android reports CSV mime types inconsistently, so accept any file.
-  const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
+  const res = await File.pickFileAsync({ mimeTypes: '*/*' });
   if (res.canceled) return null;
-  return new File(res.assets[0].uri).text();
+  return res.result.text();
 }
