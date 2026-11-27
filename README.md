@@ -30,6 +30,17 @@ pnpm expo start        # escanear el QR con Expo Go
 pnpm expo start --web  # abrir en el navegador
 ```
 
+## Instalar en Android (APK)
+
+Expo Go sólo sirve para desarrollo: necesita el servidor corriendo en el PC. Para tener la app instalada se genera un APK con [EAS Build](https://docs.expo.dev/build/introduction/) (perfil `preview` en `eas.json`):
+
+```bash
+pnpm dlx eas-cli@latest login                               # una vez, cuenta gratuita de expo.dev
+pnpm dlx eas-cli@latest build -p android --profile preview  # compila en la nube y entrega un link/QR al APK
+```
+
+Los datos guardados en Expo Go no pasan a la app instalada: expórtalos como CSV desde la ficha de cada niño/a e impórtalos en la app instalada (después de crear al niño/a).
+
 ## Desarrollo
 
 ```bash
