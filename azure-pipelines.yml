@@ -1,0 +1,116 @@
+# baby-metrics — Azure DevOps Pipeline
+# Build web estático (Expo/pnpm) + deploy FTP (cPanel), Dev → PRD.
+# Los stages de deploy están en deploy/azure-deploy-stage.yml (mismo flujo para ambos ambientes).
+#
+# Variable groups
+#   - ftp-hosting-[dev|prd] : cuenta del hosting FTP (FTP_DOMAIN, FTP_USER, FTP_PASSWORD — secretos)
+#   - baby-metrics-[dev|prd]: FTP_PATH (ej. /public_html, empieza con /), MAINTENANCE_MODE (default: false),
+#                             SITE_URL (opcional, sin https://; activa la verificación HTTP)
+#
+# Modo mantenimiento:
+# MAINTENANCE_MODE=true
+#   NO se sube dist/.
+#   Se sube maintenance.html.
+#   Se sube .htaccess (deploy/htaccess.maintenance): Apache responde 503 en todas las URLs.
+#
+# MAINTENANCE_MODE=false
+#   Se sube dist/.
+#   Se sube .htaccess (public/.htaccess: fallback SPA a index.html).
+#
+# Nota: FtpUpload@2 omite dotfiles; .htaccess se sube aparte con curl --ssl-reqd (FTPS), nunca dentro del bulk de dist/.
+# Los bundles viejos de _expo/static/ quedan en el servidor (clean: false); bórralos a mano si molestan.
+
+trigger:
+- main
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+# ─────────────────────────────────────────
+# STAGE 1: Build
+# ─────────────────────────────────────────
+
+- stage: Build
+  displayName: 'Build'
+  jobs:
+  - job: BuildJob
+    steps:
+    - task: NodeTool@0
+      inputs:
+        versionSource: 'spec'
+        versionSpec: '22.x'
+      displayName: 'Install Node.js'
+
+    # corepack usa la versión de pnpm fijada en package.json (packageManager)
+    - script: |
+        corepack enable
+        pnpm install --frozen-lockfile
+      displayName: 'pnpm install'
+
+    - script: |
+        set -e
+        pnpm exec tsc --noEmit
+        pnpm lint
+        pnpm test --ci
+      displayName: 'Typecheck, lint y tests'
+
+    # dist/ incluye health.txt y maintenance.html (desde public/)
+    - script: pnpm build:web
+      displayName: 'Build web (dist/)'
+
+    - task: ArchiveFiles@2
+      inputs:
+        rootFolderOrFile: '$(Build.SourcesDirectory)/dist'
+        includeRootFolder: false
+        archiveType: 'zip'
+        archiveFile: '$(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip'
+        replaceExistingArchive: true
+
+    # Assets de mantenimiento y .htaccess, aplanados para upload directo
+    - bash: |
+        set -e
+        dir='$(Build.ArtifactStagingDirectory)/maintenance'
+        mkdir -p "$dir"
+        cp public/maintenance.html deploy/htaccess.maintenance "$dir/"
+        cp public/.htaccess "$dir/htaccess.production"
+      displayName: 'Prepare maintenance assets'
+
+    - task: ArchiveFiles@2
+      inputs:
+        rootFolderOrFile: '$(Build.ArtifactStagingDirectory)/maintenance'
+        includeRootFolder: false
+        archiveType: 'zip'
+        archiveFile: '$(Build.ArtifactStagingDirectory)/maintenance.zip'
+        replaceExistingArchive: true
+
+    # Publica $(Build.BuildId).zip y maintenance.zip en el artifact 'drop'
+    - task: PublishBuildArtifacts@1
+      inputs:
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+        ArtifactName: 'drop'
+        publishLocation: 'Container'
+
+# ─────────────────────────────────────────
+# STAGE 2: Deploy to DEV vía FTP
+# ─────────────────────────────────────────
+
+- template: deploy/azure-deploy-stage.yml
+  parameters:
+    stage: DeployDev
+    displayName: 'Deploy FTP - Dev'
+    dependsOn: Build
+    env: dev
+    environment: development
+
+# ─────────────────────────────────────────
+# STAGE 3: Deploy to PRD vía FTP
+# ─────────────────────────────────────────
+
+- template: deploy/azure-deploy-stage.yml
+  parameters:
+    stage: DeployPrd
+    displayName: 'Deploy FTP - PRD'
+    dependsOn: DeployDev
+    env: prd
+    environment: production

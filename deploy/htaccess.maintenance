@@ -1,0 +1,11 @@
+# Maintenance mode (uploaded as .htaccess by azure-pipelines.yml when MAINTENANCE_MODE=true):
+# every URL answers 503 with maintenance.html as the body. Paths assume the site is at the domain root.
+RewriteEngine On
+ErrorDocument 503 /maintenance.html
+RewriteCond %{REQUEST_URI} !=/maintenance.html
+RewriteRule ^ - [R=503,L]
+
+<IfModule mod_headers.c>
+  Header always set Retry-After "3600"
+  Header always set Cache-Control "no-store"
+</IfModule>
