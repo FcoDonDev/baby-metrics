@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MODES, Segmented, TABS } from '@/components/charts/ChartsSection';
 import { type ChartMode, GrowthChart } from '@/components/charts/GrowthChart';
 import { type ChartTokens, useChartTokens } from '@/components/charts/tokens';
+import { useChartZoom } from '@/components/charts/useChartZoom';
 import { chartPoints } from '@/lib/scores';
 import { useStore } from '@/lib/store';
 import type { Indicator } from '@/lib/who';
@@ -27,6 +28,16 @@ export default function ChartFullscreen() {
     TABS.some((x) => x.value === params.indicator) ? (params.indicator as Indicator) : 'lfa',
   );
   const [mode, setMode] = useState<ChartMode>(params.mode === 'z' ? 'z' : 'percentile');
+  // Zoom is kept in normalized fractions, so it survives rotation; switching chart resets it.
+  const zoom = useChartZoom();
+  const changeIndicator = (v: Indicator) => {
+    setIndicator(v);
+    zoom.reset();
+  };
+  const changeMode = (v: ChartMode) => {
+    setMode(v);
+    zoom.reset();
+  };
 
   // Allow auto-rotation while open; back to portrait on leave.
   useEffect(() => {
@@ -62,9 +73,20 @@ export default function ChartFullscreen() {
       <StatusBar hidden />
       <View style={s.bar}>
         <IconButton s={s} label="✕" a11y="Cerrar" onPress={close} />
-        <Segmented t={t} options={SHORT_TABS} value={indicator} onChange={setIndicator} small />
-        <Segmented t={t} options={SHORT_MODES} value={mode} onChange={setMode} small />
+        <Segmented t={t} options={SHORT_TABS} value={indicator} onChange={changeIndicator} small />
+        <Segmented t={t} options={SHORT_MODES} value={mode} onChange={changeMode} small />
         {NATIVE && <IconButton s={s} label="↻" a11y="Girar pantalla" onPress={rotate} />}
+        {zoom.zoomed && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Restablecer zoom"
+            onPress={zoom.reset}
+            hitSlop={6}
+            style={({ pressed }) => [s.reset, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={s.resetText}>Restablecer</Text>
+          </Pressable>
+        )}
       </View>
       {!child ? (
         <View style={s.empty}>
@@ -75,7 +97,17 @@ export default function ChartFullscreen() {
           <Text style={s.emptyText}>{tab.empty}</Text>
         </View>
       ) : (
-        <GrowthChart indicator={indicator} sex={child.sex} points={points} mode={mode} fill />
+        <View style={s.chart} {...zoom.viewProps}>
+          <GrowthChart
+            indicator={indicator}
+            sex={child.sex}
+            points={points}
+            mode={mode}
+            fill
+            viewport={zoom.viewport}
+            onBackgroundDoubleTap={zoom.reset}
+          />
+        </View>
       )}
     </View>
   );
@@ -111,6 +143,9 @@ const styles = (t: ChartTokens) =>
     bar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingVertical: 6 },
     icon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: t.controlBg },
     iconText: { color: t.ink, fontSize: 16, fontWeight: '600' },
+    reset: { height: 32, borderRadius: 16, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: t.controlBg },
+    resetText: { color: t.ink, fontSize: 13, fontWeight: '600' },
+    chart: { flex: 1 },
     empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
     emptyText: { color: t.inkSecondary, fontSize: 14, textAlign: 'center' },
   });
