@@ -26,6 +26,8 @@ export type GrowthChartProps = {
   /** From chartPoints(); sorted by date. */
   points: ChartPoint[];
   mode: ChartMode;
+  /** Fill the parent (width and height from layout) instead of a full-width 4:3 box. */
+  fill?: boolean;
 };
 
 const ASPECT = 4 / 3;
@@ -95,18 +97,27 @@ function refLines(ind: Indicator, sex: Sex, mode: ChartMode): RefLine[] {
 const isNonDecreasing = (pts: readonly { x: number }[]) =>
   pts.every((p, i) => i === 0 || p.x >= pts[i - 1].x);
 
-export function GrowthChart({ indicator, sex, points, mode }: GrowthChartProps) {
+/** Keep every n-th tick so labels are at least `minGap` px apart. */
+function thinTicks(ticks: number[], span: number, minGap: number): number[] {
+  const every = Math.max(1, Math.ceil(minGap / (span / Math.max(1, ticks.length - 1))));
+  return ticks.filter((_, i) => i % every === 0);
+}
+
+export function GrowthChart({ indicator, sex, points, mode, fill = false }: GrowthChartProps) {
   const t = useChartTokens();
-  const [width, setWidth] = useState(0);
+  const [size, setSize] = useState({ w: 0, h: 0 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const spec = SPECS[indicator];
-  const height = width / ASPECT;
+  const width = size.w;
+  const height = fill ? size.h : width / ASPECT;
 
   const lines = useMemo(() => refLines(indicator, sex, mode), [indicator, sex, mode]);
   const proj = useMemo(() => projection(indicator, sex, points), [indicator, sex, points]);
 
   const geo = useMemo(() => {
-    if (width <= 0) return null;
+    const plotW = width - M.left - M.right;
+    const plotH = height - M.top - M.bottom;
+    if (plotW <= 0 || plotH <= 0) return null;
     const lo = lines[0].pts;
     const hi = lines[lines.length - 1].pts;
     const ys = [
@@ -132,21 +143,26 @@ export function GrowthChart({ indicator, sex, points, mode }: GrowthChartProps) 
     return {
       x,
       y,
-      yTicks: y.ticks(6),
+      // Fixed-size chart keeps its 6 ticks; a filled one scales with its height.
+      yTicks: y.ticks(fill ? Math.max(3, Math.min(12, Math.round(plotH / 45))) : 6),
+      xTicks: thinTicks(spec.xTicks, plotW, 16),
       band,
       refs: lines.map((l) => ({ ...l, d: path(l.pts), end: l.pts[l.pts.length - 1] })),
       child: points.length > 1 ? path.curve(childCurve)(points) : null,
       proj: proj ? path.curve(curveMonotoneX)(proj) : null,
     };
-  }, [width, height, lines, points, proj, spec]);
+  }, [width, height, fill, lines, points, proj, spec]);
 
   const selected = points.find((p) => p.id === selectedId) ?? null;
-  const onLayout = (e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width));
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width: w, height: h } = e.nativeEvent.layout;
+    setSize({ w: Math.round(w), h: Math.round(h) });
+  };
   const s = useMemo(() => styles(t), [t]);
 
   return (
     <Pressable
-      style={s.root}
+      style={fill ? s.rootFill : s.root}
       onLayout={onLayout}
       onPress={() => setSelectedId(null)}
       accessibilityLabel={`${spec.yTitle} según ${spec.xTitle.toLowerCase()}, ${points.length} mediciones`}
@@ -178,7 +194,7 @@ export function GrowthChart({ indicator, sex, points, mode }: GrowthChartProps) 
             stroke={t.axis}
             strokeWidth={1}
           />
-          {spec.xTicks.map((v) => (
+          {geo.xTicks.map((v) => (
             <G key={`x${v}`}>
               <Line
                 x1={geo.x(v)}
@@ -305,7 +321,8 @@ function InfoBox({
   const s = useMemo(() => styles(t), [t]);
   // Below-right of the point (growth lines rise to the right, so this stays off the
   // child's line); flipped/clamped to stay inside the chart.
-  const left = px + 14 + BOX_W <= width - 4 ? px + 14 : Math.max(4, px - 14 - BOX_W);
+  const right = px + 14 + BOX_W <= width - 4;
+  const left = Math.max(4, Math.min(right ? px + 14 : px - 14 - BOX_W, width - BOX_W - 4));
   const top = Math.max(4, Math.min(py + 10, height - BOX_H - 4));
   const detail = indicator === 'wfl' ? formatValue(point.x, 'cm') : formatAge(point.x);
   return (
@@ -322,6 +339,7 @@ function InfoBox({
 const styles = (t: ChartTokens) =>
   StyleSheet.create({
     root: { width: '100%', aspectRatio: ASPECT, backgroundColor: t.surface, borderRadius: 12, overflow: 'hidden' },
+    rootFill: { flex: 1, alignSelf: 'stretch', backgroundColor: t.surface, overflow: 'hidden' },
     hit: { position: 'absolute', width: HIT_R * 2, height: HIT_R * 2, borderRadius: HIT_R },
     box: {
       position: 'absolute',
