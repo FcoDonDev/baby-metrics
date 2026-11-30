@@ -66,6 +66,7 @@ Projection is fitted in **z-space**, not in cm/kg: least squares of z vs age ove
 - Web is a single-page app (`app.json` → `web.output: "single"`). Server output caused hydration mismatches with the light/dark theme; there's no server-side need.
 - `Alert.alert` doesn't work on web: use `confirm()` from `src/components/confirm.ts`.
 - Never put `onPress` on react-native-svg elements: on web it leaks responder props to the DOM ("Unknown event handler property onResponder…", shown by Metro as `ERROR … WebShape.js`), and a direct `onClick` is dropped. Chart touch targets are absolutely positioned `Pressable`s layered over the `<Svg>` in `GrowthChart.tsx`.
+- Fullscreen chart gestures on mobile web need `touch-action: none` on the gesture wrapper (`useChartZoom().webStyle`) plus `gesturestart`/`gesturechange` preventDefault for iOS Safari; otherwise the browser keeps pinch/drag/double-tap for page zoom and scroll and the PanResponder never sees them.
 - Numeric inputs accept a decimal comma or dot ("3,5"); display uses a decimal comma.
 - Picking files on native: use `File.pickFileAsync` (expo-file-system), not expo-document-picker + `new File(uri)`. In Expo Go the document picker's cache copy is outside the project sandbox and reading it fails with "Missing 'READ' permission". expo-document-picker is only used on web (`fileio.web.ts`).
 

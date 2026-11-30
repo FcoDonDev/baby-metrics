@@ -97,7 +97,7 @@ export default function ChartFullscreen() {
           <Text style={s.emptyText}>{tab.empty}</Text>
         </View>
       ) : (
-        <View style={s.chart} {...zoom.viewProps}>
+        <View style={[s.chart, zoom.webStyle]} {...zoom.viewProps}>
           <GrowthChart
             indicator={indicator}
             sex={child.sex}
