@@ -58,10 +58,10 @@ En web los datos viven en el `localStorage` de cada navegador (no se sincronizan
 
 ### Deploy automático (Azure DevOps)
 
-[azure-pipelines.yml](azure-pipelines.yml) corre en cada push a `main`. Primero hace typecheck, lint, tests y `pnpm build:web`, después sube a Dev por FTPS y luego a PRD (el stage está en [deploy/azure-deploy-stage.yml](deploy/azure-deploy-stage.yml)). Necesita:
+[azure-pipelines.yml](azure-pipelines.yml) corre en cada push a `main`. Primero hace typecheck, lint, tests y `pnpm build:web`, y después sube el sitio a PRD (único ambiente) por FTPS. Necesita:
 
-- Variable groups `ftp-hosting-dev`/`ftp-hosting-prd` (`FTP_DOMAIN`, `FTP_USER`, `FTP_PASSWORD` como secreto) y `baby-metrics-dev`/`baby-metrics-prd` (`FTP_PATH`, `MAINTENANCE_MODE`, `SITE_URL` opcional).
-- Environments `development` y `production` (ahí se configuran las aprobaciones).
+- Variable groups `ftp-hosting-prd` (`FTP_DOMAIN`, `FTP_USER`, `FTP_PASSWORD` como secreto) y `baby-metrics-prd` (`FTP_PATH`, `MAINTENANCE_MODE`, `SITE_URL` opcional).
+- Environment `production` (ahí se configuran las aprobaciones).
 
 Con `MAINTENANCE_MODE=true` no se sube el sitio: se sube `maintenance.html` y un `.htaccess` ([deploy/htaccess.maintenance](deploy/htaccess.maintenance)) que responde 503 en todas las URLs. Con `false` se sube `dist/` y se restaura el `.htaccess` normal. Si `SITE_URL` está definido, el pipeline verifica `health.txt` y una ruta de la SPA.
 

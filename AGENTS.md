@@ -62,7 +62,7 @@ Projection is fitted in **z-space**, not in cm/kg: least squares of z vs age ove
 - Validation (`validation.ts`) is hand-written and returns Spanish error messages keyed by field (`form` for cross-field errors).
 
 ## Platform gotchas
-- Deploy: `azure-pipelines.yml` (+ `deploy/azure-deploy-stage.yml` template) builds and FTP-uploads to cPanel. `public/.htaccess` is the production .htaccess (uploaded separately, FtpUpload skips dotfiles); `public/maintenance.html` must stay self-contained (inline CSS, no app assets) since it's served alone in maintenance mode; `public/health.txt` is the deploy health check.
+- Deploy: `azure-pipelines.yml` builds and FTP-uploads to cPanel (single environment: PRD). `public/.htaccess` is the production .htaccess (uploaded separately, FtpUpload skips dotfiles); `public/maintenance.html` must stay self-contained (inline CSS, no app assets) since it's served alone in maintenance mode; `public/health.txt` is the deploy health check.
 - Web is a single-page app (`app.json` → `web.output: "single"`). Server output caused hydration mismatches with the light/dark theme; there's no server-side need.
 - `Alert.alert` doesn't work on web: use `confirm()` from `src/components/confirm.ts`.
 - Never put `onPress` on react-native-svg elements: on web it leaks responder props to the DOM ("Unknown event handler property onResponder…", shown by Metro as `ERROR … WebShape.js`), and a direct `onClick` is dropped. Chart touch targets are absolutely positioned `Pressable`s layered over the `<Svg>` in `GrowthChart.tsx`.
