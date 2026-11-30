@@ -1,5 +1,12 @@
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
-import { type GestureResponderEvent, type LayoutChangeEvent, PanResponder, Platform, type View } from 'react-native';
+import {
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+  PanResponder,
+  Platform,
+  type View,
+  type ViewStyle,
+} from 'react-native';
 
 import { CHART_MARGIN as M } from './GrowthChart';
 import { FULL_VIEWPORT, isZoomed, panRange, transformRange, type Viewport, zoomRange } from './zoom';
@@ -135,6 +142,8 @@ export function useChartZoom() {
     if (Platform.OS !== 'web' || !node) return;
     const el = node as unknown as HTMLElement;
     if (typeof el.addEventListener !== 'function') return;
+    // iOS Safari: its own gesture events would still page-zoom (touch-action is set via `style`).
+    const preventGesture = (e: Event) => e.preventDefault();
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const r = el.getBoundingClientRect();
@@ -151,9 +160,13 @@ export function useChartZoom() {
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     el.addEventListener('click', onClick, true);
+    el.addEventListener('gesturestart', preventGesture);
+    el.addEventListener('gesturechange', preventGesture);
     return () => {
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('click', onClick, true);
+      el.removeEventListener('gesturestart', preventGesture);
+      el.removeEventListener('gesturechange', preventGesture);
     };
   }, [node, setViewport]);
 
@@ -169,5 +182,11 @@ export function useChartZoom() {
       // Refresh the page position at the start of each gesture (layout may have moved).
       onTouchStart: measure,
     },
+    /**
+     * Web: merge into the wrapper's style. Mobile browsers otherwise keep pinch (page zoom),
+     * drag (scroll) and double-tap (zoom) for themselves and cancel the touches before the
+     * PanResponder sees them.
+     */
+    webStyle: (Platform.OS === 'web' ? { touchAction: 'none' } : null) as ViewStyle | null,
   };
 }
